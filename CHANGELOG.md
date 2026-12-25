@@ -5,6 +5,26 @@ All notable changes to `@acta-team/credentials` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased] - credential lifetime (testnet)
+
+Backward compatible. Purely additive.
+
+Stellar keeps data live until a date and archives it afterwards. The API can
+now say until when a credential stays live, and renew or restore it. Anyone may
+renew any credential, and whoever signs pays the network in XLM.
+
+**Testnet only.** Needs an API whose `/config` reports
+`credentialLifetimeSupported`.
+
+### Added
+
+- `ActaClient.vcLifetime`, `ActaClient.vcRenew` and
+  `ActaClient.supportsCredentialLifetime`.
+- `useCredentialLifetime()` hook: `getLifetimes`, `renew` and `isSupported`.
+  `renew` prepares, signs and submits as many transactions as the job takes.
+- `renewCredentials(client, args)`, the same renewal outside React.
+- `ConfigResponse.credentialLifetimeSupported` and the types of both endpoints.
+
 ## [Unreleased] - refuse to register a DID on storage that dies with the process
 
 **Behaviour change.** Server-side issuers that never configured `storage` and

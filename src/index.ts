@@ -28,5 +28,13 @@ export * from "./identity";
 export { ActaClient } from "./client";
 export type { ActaClientIdentityOptions } from "./client";
 
+/** Renews credentials outside React, with an `ActaClient`. */
+export { renewCredentials } from "./utils/renew-credentials";
+export type {
+  RenewalResult,
+  RenewalStep,
+  RenewCredentialsArgs,
+} from "./utils/renew-credentials";
+
 /** Normalized error type thrown by every client request. */
 export { ActaApiError, normalizeError } from "./errors";

@@ -34,6 +34,11 @@ export interface ConfigResponse {
    * as `false`.
    */
   didRegisterSponsoredSupported?: boolean;
+  /**
+   * Whether the API reports and renews how long credentials stay live on
+   * Stellar. Testnet today. Absent on API versions that predate the feature.
+   */
+  credentialLifetimeSupported?: boolean;
 }
 
 /**
@@ -205,3 +210,91 @@ export type SponsoredVaultCreateResponse = TxResponse;
  * Returned by `/contracts/did/register-sponsored`.
  */
 export type DidRegisterSponsoredResponse = TxResponse;
+
+/** Points at a credential in somebody's vault. */
+export interface CredentialRef {
+  /** Holder: the owner of the vault (`G...` or `C...`). */
+  owner: string;
+  vcId: string;
+  /** Salt the vault was deployed with, when it is not the default one. */
+  userSalt?: string;
+  /** Vault address, for vaults that cannot be derived from the owner. */
+  vaultContract?: string;
+}
+
+/**
+ * How a credential stands with Stellar's storage. Unrelated to revocation, and
+ * to any expiration date written inside the credential.
+ *
+ * - `active`: 30 days or more left.
+ * - `expiring`: less than 30 days left.
+ * - `archived`: no longer live. Anyone can restore it.
+ * - `not_found`: there is no such credential in that vault.
+ */
+export type LifetimeState = "active" | "expiring" | "archived" | "not_found";
+
+/** Lifetime of one of the parts a credential relies on. */
+export interface ComponentLifetime {
+  state: Exclude<LifetimeState, "not_found">;
+  live_until: string | null;
+}
+
+/** Until when a credential stays live on Stellar. */
+export interface CredentialLifetime {
+  owner: string;
+  vc_id: string;
+  vault_address: string;
+  state: LifetimeState;
+  /** Issuance status on chain. Archiving a credential does not change it. */
+  credential_status: "valid" | "revoked" | "unknown";
+  /** ISO timestamp, estimated. `null` when archived or not found. */
+  live_until: string | null;
+  live_until_ledger: number | null;
+  days_left: number | null;
+  /** Whether a renewal would achieve anything right now. */
+  renewable: boolean;
+  components: Partial<
+    Record<
+      "credential" | "vault" | "vault_registration" | "issuer_did",
+      ComponentLifetime
+    >
+  >;
+}
+
+/**
+ * Response from /contracts/vc/lifetime
+ */
+export interface VcLifetimeResponse {
+  network: string;
+  latest_ledger: number;
+  /** The most a renewal can give, counted from today. It does not add up. */
+  max_days: number;
+  credentials: CredentialLifetime[];
+}
+
+/** A credential as the renewal endpoint names it. */
+export interface RenewalItem {
+  owner: string;
+  vc_id: string;
+  vault_address: string;
+}
+
+/**
+ * Prepare response from /contracts/vc/renew
+ */
+export interface VcRenewPrepareResponse extends TxPrepareResponse {
+  /** Archived credentials are restored first, and extended by a second transaction. */
+  action: "restore" | "extend";
+  /** The most the signer can be charged. The network returns what it does not use. */
+  max_fee_xlm: string;
+  /** What this transaction covers, and until when it leaves each credential live. */
+  included: Array<RenewalItem & { live_until: string }>;
+  skipped: Array<RenewalItem & { reason: "not_found" | "up_to_date" }>;
+  /** Credentials that need another transaction after this one. */
+  remaining: RenewalItem[];
+}
+
+/**
+ * Response from /contracts/vc/renew
+ */
+export type VcRenewResponse = VcRenewPrepareResponse | TxSubmitResponse;

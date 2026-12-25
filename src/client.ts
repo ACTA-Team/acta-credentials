@@ -30,6 +30,9 @@ import type {
   VaultSetDidResponse,
   SponsoredVaultCreateResponse,
   DidRegisterSponsoredResponse,
+  CredentialRef,
+  VcLifetimeResponse,
+  VcRenewResponse,
 } from "./types/api-responses";
 
 /**
@@ -1056,6 +1059,62 @@ export class ActaClient {
         "/contracts/did/register-sponsored",
         payload
       )
+      .then((r) => r.data);
+  }
+
+  /**
+   * Whether the connected API reports and renews how long credentials stay
+   * live on Stellar. Reads the cached `/config`; APIs that predate the feature
+   * do not have the endpoints, so a missing flag means no.
+   */
+  async supportsCredentialLifetime(): Promise<boolean> {
+    const config = await this.getConfig();
+    return config.credentialLifetimeSupported === true;
+  }
+
+  /**
+   * Until when credentials stay live on Stellar
+   * (`POST /contracts/vc/lifetime`). Takes 1 to 100 credentials, whoever holds
+   * or issued them.
+   *
+   * {@link vaultVerify} cannot tell: it answers `valid` for an archived
+   * credential too.
+   *
+   * **Testnet only.** See {@link supportsCredentialLifetime}.
+   */
+  vcLifetime(args: {
+    credentials: readonly CredentialRef[];
+  }): Promise<VcLifetimeResponse> {
+    return this.axios
+      .post<VcLifetimeResponse>("/contracts/vc/lifetime", args)
+      .then((r) => r.data);
+  }
+
+  /**
+   * Renew or restore credentials (`POST /contracts/vc/renew`).
+   *
+   * Any account may renew any credential, and whoever signs pays the network
+   * in XLM. One transaction may not cover everything asked for: repeat with
+   * `remaining` until it is empty, or use `renewCredentials`, which
+   * does it for you.
+   *
+   * **Testnet only.** See {@link supportsCredentialLifetime}.
+   *
+   * @returns Prepare mode: the unsigned XDR and what it covers. Submit mode:
+   *   `{ tx_id }`.
+   */
+  vcRenew(
+    payload:
+      | {
+          credentials: readonly CredentialRef[];
+
+          /** `G...` account that signs and pays. Must be the API key's wallet. */
+          sourcePublicKey: string;
+        }
+      | { signedXdr: string }
+  ): Promise<VcRenewResponse> {
+    return this.axios
+      .post<VcRenewResponse>("/contracts/vc/renew", payload)
       .then((r) => r.data);
   }
 }

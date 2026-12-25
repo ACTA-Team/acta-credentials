@@ -71,11 +71,32 @@ const status = await verifyVc({ owner, vcId: "badge-001" });
 | `useCredential` | `issue`, `revoke` |
 | `useVaultRead` | `listVcIds`, `getVc`, `verifyVc` |
 | `useSponsoredDid` | `registerSponsored`, `generateKeys`, `generateDid`, `isSupported` (testnet only) |
+| `useCredentialLifetime` | `getLifetimes`, `renew`, `isSupported` (testnet only) |
 | `ActaClient` | Everything else: `getConfig`, `vaultSetDid`, `vaultPush`, `vaultSetNewOwner`, `sponsoredVaultCreate`, identity APIs |
 | `ActaApiError` / `normalizeError` | Typed errors with stable `code`s, 30s timeouts |
 | `mainNet` / `testNet` | Base URL constants (`https://api.{network}.acta.build`); custom URLs accepted |
 
 API keys resolve from the `apiKey` prop or env (`ACTA_API_KEY_MAINNET` / `ACTA_API_KEY_TESTNET` / `ACTA_API_KEY`) and are sent as `X-ACTA-Key`.
+
+## Keeping credentials live
+
+Stellar keeps data live until a date, and archives it afterwards. Anyone can move that date forward, or bring an archived credential back; whoever signs pays the network in XLM. This is unrelated to revocation and to any expiration date inside the credential. Testnet only for now.
+
+```ts
+import { useCredentialLifetime } from "@acta-team/credentials";
+
+const { getLifetimes, renew } = useCredentialLifetime();
+
+const [lifetime] = await getLifetimes([{ owner, vcId: "badge-001" }]);
+// { state: "expiring", days_left: 12, live_until: "...", renewable: true, ... }
+
+if (lifetime.renewable) {
+  // The issuer, the holder or anybody else. Up to about 180 days from today.
+  await renew({ credentials: [{ owner, vcId: "badge-001" }], payer, signTransaction });
+}
+```
+
+`renew` asks for as many signatures as the job takes: large batches do not fit in one transaction, and archived credentials need two.
 
 ## Issuer identity on a server
 
